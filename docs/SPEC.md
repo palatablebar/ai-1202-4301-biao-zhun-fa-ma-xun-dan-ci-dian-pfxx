@@ -47,6 +47,10 @@
 
 来源行具有 `key`、`revision`、`label`、`body`、`market`、`group`、`opens`、`closes`、`audience`、`tags` 和领域专用的 `fields`。词典条目包括 `term`、`target`、`locale`、`from`、`until` 与 `priority`。增量撤单只提交 `key`、`revision` 和 `withdraw: true`。时间窗口采用左闭右开。
 
+### 巡检读数
+
+`reading` 事件在 `data` 中带 `schema`，并至少给出 `error_mg` 之一，或 `bias_mg`/`deviation_mg`/`measured_bias_mg`；`uncertainty_mg` 会加入实测误差。可选 `valid_until` 指定读数失效时刻，缺省为观测后七天。读数按对象修订号绑定：证书改版、砝码停用或读数过期后不再参与计算。多次读数以剩余有效期加权的中位数汇总，单点偏离不会撤下砝码；一致读数抬升误差上界，超过询单容限的砝码退出清单。置信度随剩余有效期衰减，读数越接近失效，对 `tolerance_margin_mg` 与排位的影响越小。响应中的 `inspection_upper_mg`、`inspection_penalty_mg`、`inspection_confidence`、`inspection_readings` 给出本次裁决采用的巡检证据。
+
 ## 检索与响应
 
 本服务使用 `按字段加权的 BM25F` 文本检索和 `prefix` 辅助路径。每路先确定名次，再加总 `1 / (28 + rank)`。无权限和已停用记录不进入倒排集合。授权变动以当前时间和请求时间中较晚的时间核验，特征观测仍读取请求时点。每个返回结果附业务判定理由、来源和对象修订号。`metrics.considered` 等于 `eligible + withheld`，`rendered` 受结果数量上限约束。

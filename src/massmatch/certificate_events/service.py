@@ -1,4 +1,9 @@
-from .contracts import LiveEvent
+from .contracts import (
+    LiveEvent,
+    READING_EXPIRIES,
+    READING_MEASURES,
+    READING_UNCERTAINTIES,
+)
 from .fold import fold
 from ..primitives import Problem, decode, integer, key, moment, real, stable
 
@@ -22,6 +27,12 @@ def validate(event):
         key(data.get('request'), 'request')
     elif kind == 'reading':
         key(data.get('schema'), 'schema')
+        for name in (*READING_MEASURES, *READING_UNCERTAINTIES):
+            if name in data:
+                real(data[name], name)
+        for name in READING_EXPIRIES:
+            if name in data:
+                integer(data[name], name)
     return event
 
 

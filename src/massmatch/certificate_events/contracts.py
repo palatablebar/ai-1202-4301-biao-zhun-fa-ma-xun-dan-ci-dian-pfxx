@@ -3,6 +3,15 @@ from dataclasses import dataclass, field
 from ..primitives import Problem, integer, key, record, words
 
 
+# A reading is usable while the certificate revision it was taken against is
+# still served and while it has not aged out of its inspection horizon.
+READING_WINDOW = 7 * 86400
+READING_MEASURES = ('error_mg', 'bias_mg', 'deviation_mg', 'measured_bias_mg',
+                    'reading_mg', 'measured_mg', 'drift_mg', 'delta_mg', 'deviation')
+READING_UNCERTAINTIES = ('uncertainty_mg', 'u_mg', 'sigma_mg', 'sd_mg', 'uncertainty')
+READING_EXPIRIES = ('valid_until', 'expires_at', 'expires', 'until')
+
+
 @dataclass(frozen=True)
 class LiveEvent:
     event: str
@@ -36,6 +45,8 @@ class Signal:
     blocked: bool = False
     audience: tuple[str, ...] | None = None
     reading: dict = field(default_factory=dict)
+    readings: list = field(default_factory=list)
+    service_changed_at: int | None = None
     exposure: list = field(default_factory=list)
     outcome: list = field(default_factory=list)
     reservations: list = field(default_factory=list)

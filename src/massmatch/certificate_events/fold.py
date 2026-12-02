@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from .contracts import LiveView, Signal
+from .contracts import LiveView, READING_WINDOW, Signal
 from ..primitives import decode
 
 
@@ -9,7 +9,7 @@ def retain(signal, kind, item, event_at, as_of):
     if kind == 'reservation':
         if item['closes'] >= as_of:
             signal.reservations.append(payload)
-    elif 0 <= as_of-event_at < 7*86400:
+    elif 0 <= as_of-event_at < READING_WINDOW:
         target = signal.exposure if kind == 'exposure' else signal.outcome
         target.append(payload)
 
@@ -30,6 +30,7 @@ def fold(connection, catalog, at, enforce_at):
             rights.audience = tuple(decode(action['report'])['roles'])
         else:
             rights.blocked = (policy == 'block')
+            rights.service_changed_at = action['observed_at']
     observations = connection.execute('''SELECT * FROM service_events WHERE event_type NOT IN ('block','resume','access')
         AND observed_at <= ? ORDER BY observed_at,sequence''',(at,))
     for observation in observations:
@@ -47,4 +48,5 @@ def fold(connection, catalog, at, enforce_at):
             continue
         value['observed_at'] = instantly
         signal.reading = value
+        signal.readings.append(value)
     return LiveView(catalog.number,marker,settings)

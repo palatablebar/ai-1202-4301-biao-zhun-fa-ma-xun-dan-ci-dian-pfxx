@@ -66,9 +66,11 @@ def operational_view(rows, suppressed, query):
 def certificate_freshness(rows, stat):
     issued = tuple(row for row in rows if row['revision'] > 0)
     certificate_slack = min((line['details']['certificate_valid_until'] for line in issued if line['details'].get('certificate_valid_until') is not None),default=None)
+    inspection = min((line['details'].get('inspection_confidence',0.0) for line in issued),default=0.0)
     scoped = {}
     for delivered in issued:
         bucket = delivered['group']
         row = {'record':delivered['key'], 'revision':delivered['revision'], 'reason':delivered['reason']}
         scoped.setdefault(bucket,[]).append(row)
-    return {'certificate_slack':certificate_slack,'issued_by_group':scoped,'omitted_candidates':stat['eligible']-stat['rendered']}
+    return {'certificate_slack':certificate_slack,'inspection_confidence':inspection,
+            'issued_by_group':scoped,'omitted_candidates':stat['eligible']-stat['rendered']}

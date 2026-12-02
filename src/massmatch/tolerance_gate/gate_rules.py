@@ -1,6 +1,7 @@
 from decimal import Decimal, DecimalException
 
 from .contracts import allow, refuse
+from ..certificate_events.inspection import inspection_evidence
 from ..primitives import Problem
 
 
@@ -42,26 +43,32 @@ def evaluate(hits, requirements, frame, states, intent):
         if fields['cert_end'] <= frame.at or fields['material'] not in requirements.materials:
             rejected.append(refuse(hit, 'CERTIFICATE_OR_MATERIAL_INELIGIBLE'))
             continue
-        error = abs(Decimal(str(fields['bias_mg']))) + Decimal(str(fields['uncertainty_mg']))
+        certified = abs(Decimal(str(fields['bias_mg']))) + Decimal(str(fields['uncertainty_mg']))
+        evidence = inspection_evidence(states.get(hit.row['key']), certified, frame.at)
+        error = evidence.upper_mg
         if error > tolerance:
-            rejected.append(refuse(hit, 'TOLERANCE_UNPROVEN', upper_error_mg=str(error)))
+            rejected.append(refuse(hit, 'TOLERANCE_UNPROVEN', upper_error_mg=str(error),
+                                   certified_error_mg=str(certified), **evidence.details()))
             continue
         margin = tolerance - error
         approved.append(allow(hit, 'CERTIFIED', float(margin), nominal_mg=requested,
                               certified_grade=fields['grade'], upper_error_mg=str(error),
-                              tolerance_margin_mg=str(margin), certificate_valid_until=fields['cert_end']))
+                              certified_error_mg=str(certified), tolerance_margin_mg=str(margin),
+                              certificate_valid_until=fields['cert_end'], **evidence.details()))
     approved.sort(key=lambda entry: (-entry.value, entry.hit.row['fields']['cert_end'] * -1, entry.hit.row['key']))
     return approved + rejected
 
 
 
-def certificate_measure(hit, requirements, frame):
+def certificate_measure(decision, requirements, frame):
     """Certified expanded uncertainty and absolute error are considered together."""
-    listing = hit.row
+    listing = decision.hit.row
     row = listing['fields']
-    value = abs(row['bias_mg']) + row['uncertainty_mg']
+    certified = abs(row['bias_mg']) + row['uncertainty_mg']
+    upper = decision.details.get('upper_error_mg')
+    bound = float(upper) if upper is not None else certified
     return {
-        'guard_band_mg': round(float(requirements.max_error_mg)-value, 6),
+        'guard_band_mg': round(float(requirements.max_error_mg)-bound, 6),
         'published_bias_mg': row['bias_mg'],
         'listing_revision': listing['revision'],
         'record_opens': listing['opens'],
